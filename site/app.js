@@ -12,7 +12,7 @@ function h(tag, attrs = {}, ...kids) {
 const inr = (v, dp = 0, sign = false) => { const a = Math.abs(v), t = a.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }); const zero = !/[1-9]/.test(t); return (zero ? '' : v < 0 ? '−' : sign ? '+' : '') + '₹' + t; };
 const pct = (v, dp = 2, sign = false) => v === null || v === undefined ? 'N/A' : `${!/[1-9]/.test((100 * v).toFixed(dp)) ? '' : v < 0 ? '−' : sign ? '+' : ''}${Math.abs(100 * v).toFixed(dp)}%`;
 const num = (v, dp = 2) => v === null || v === undefined ? 'N/A' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(dp);
-const pval = p => p < 0.001 ? p.toFixed(5) : p.toFixed(p < 0.1 ? 4 : 2);
+const pval = p => p < 0.0001 ? p.toFixed(6) : p < 0.001 ? p.toFixed(5) : p.toFixed(p < 0.1 ? 4 : 2);
 const day = s => s ? new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'N/A';
 const tone = v => v > 0.005 ? 'up' : v < -0.005 ? 'down' : '';
 const many = (n, w) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`;
@@ -134,47 +134,105 @@ $('run-form').addEventListener('submit', async e => {
   ensure().postMessage(msg);
 });
 
-/* ---------- pair lookup ---------- */
-function pairs(ev, cityRef) {
-  const N = ev.names, ids = Object.keys(N).sort((a, b) => N[a].localeCompare(N[b])), np = ev.pairs.length;
-  const nice = k => ev.pairs[k].split('|').map(s => N[s]).join(' and ');
-  const info = ev.pairs.map((_, k) => { const ps = ev.grid.p.map(r => r[k]); return { k, best: Math.min(...ps), under: ps.filter(p => p <= 0.05).length, latest: ev.latest.rows[k] }; });
-  for (const id of ['pa', 'pb']) $(id).append(...ids.map(s => h('option', { value: s }, N[s])));
-  function show(k) {
-    const ps = ev.grid.p.map(r => r[k]), W = 760, H = 250, B = 34, T = 22, L = 8, top = 4.1, y = v => T + (top - v) / top * (H - T - B), bw = (W - L) / ps.length;
-    const svg = h('svg:svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `Strength of evidence at ${ps.length} dates. The best p-value was ${pval(info[k].best)}; a lone pair needs ${ev.lone_p.toFixed(5)}.` });
-    ps.forEach((p, i) => svg.append(h('svg:rect', { x: L + i * bw + 3, width: bw - 6, y: y(-Math.log10(p)), height: Math.max(1, y(0) - y(-Math.log10(p))), rx: 2, fill: ev.phase[i] === 'holdout' ? '#b8145a' : '#3a33a8' }, h('svg:title', {}, `${day(ev.dates[i])}: p = ${pval(p)}`))));
-    const need = y(-Math.log10(ev.lone_p));
-    svg.append(h('svg:line', { x1: 0, x2: W, y1: need, y2: need, stroke: '#17143f', 'stroke-width': 2, 'stroke-dasharray': '7 5' }), h('svg:text', { x: W, y: need - 7, 'text-anchor': 'end' }, 'Needed to pass'));
-    for (const i of [0, 8, 15, 22]) svg.append(h('svg:text', { x: L + (i + 0.5) * bw, y: H - 8, 'text-anchor': i === 0 ? 'start' : i === 22 ? 'end' : 'middle' }, day(ev.dates[i])));
-    const [lp, lb, lh, lc] = info[k].latest, counts = {};
-    ev.grid.why.forEach(r => new Set(r[k].map(c => WHY[ev.codes[c]])).forEach(t => { counts[t] = (counts[t] ?? 0) + 1; }));
-    const row = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
-    $('pair-view').replaceChildren(h('div', { class: 'pair-grid' },
-      h('div', {}, h('p', { class: 'pair-say' }, `${nice(k)} failed at all ${ps.length} dates.`),
-        h('dl', {}, row('Best p-value', pval(info[k].best)), row('Dates under 0.05 before correction', `${info[k].under} of ${ps.length}`), row('Latest p-value', pval(lp)), row('Latest hedge ratio', num(lb)), row('Latest half-life', lh === null ? 'N/A' : `${num(lh, 0)} sessions`), row('Latest daily correlation', num(lc)))),
+/* ---------- stocks and pairs ---------- */
+const swap = (list, up) => list.sort((a, b) => { const [x, y] = [a.key, b.key]; if (x === null || y === null) return (x === null) - (y === null); return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1); });
+// A sortable table. cols: [title, value for sorting, cell contents, css class, start descending]
+function sortable(table, cols, rows, first, up) {
+  let col = first, asc = up;
+  const heads = cols.map(([t, , , cls, desc], c) => h('th', { scope: 'col', class: cls }, h('button', { type: 'button', onclick: () => { asc = col === c ? !asc : !desc; col = c; draw(); } }, t)));
+  table.tHead.append(h('tr', {}, heads));
+  function draw() {
+    heads.forEach((th, c) => { if (c === col) th.setAttribute('aria-sort', asc ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort'); });
+    const { list, limit = Infinity, empty } = rows(), sorted = swap(list.map(r => ({ r, key: cols[col][1](r) })), asc).slice(0, limit);
+    table.tBodies[0].replaceChildren(...(sorted.length ? sorted.map(({ r }) => h('tr', { 'data-k': r.k }, cols.map(([, , cell, cls]) => h('td', { class: cls }, cell(r))))) : [h('tr', {}, h('td', { colspan: cols.length }, empty))]));
+  }
+  draw(); return draw;
+}
+const pairIndex = n => (a, b) => { const [i, j] = a < b ? [a, b] : [b, a]; return i * n - i * (i + 1) / 2 + j - i - 1; };
+const reasons = (ev, det, d, k) => [...new Set(det.codes.filter((_, b) => det.why[d][k] >> b & 1).map(c => WHY[c]))];
+const lead = (ev, det, d, k) => det.why[d][k] & 1 << det.codes.indexOf('adjusted_p_above_alpha') ? `It failed because ${reasons(ev, det, d, k)[0]}.` : `It crossed the luck line, then failed because ${reasons(ev, det, d, k)[0]}.`;
+const sectorSelect = (ev, sel) => { for (const g of [...new Set(ev.stocks.map(s => s.sector))]) sel.append(h('optgroup', { label: g }, ev.stocks.map((s, i) => s.sector === g ? h('option', { value: i }, s.name) : null))); };
+
+function stocks(ev, prof) {
+  const all = ev.stocks.map((s, k) => ({ k, ...s, ...prof.stocks[s.id] })), sec = $('ssec');
+  sec.append(...[...new Set(ev.stocks.map(s => s.sector))].map(g => h('option', { value: g }, g)));
+  const draw = sortable($('stock-table'), [
+    ['Stock', r => r.name.toLowerCase(), r => h('a', { href: `stocks/${r.slug}.html` }, r.name)], ['Sector', r => r.sector, r => r.sector, 'l'],
+    ['Last 252 sessions', r => r.r12, r => h('span', { class: tone(r.r12) }, pct(r.r12, 1, true)), null, true], ['Yearly volatility', r => r.vol, r => pct(r.vol, 0)],
+    ['Worst fall', r => r.mdd, r => pct(r.mdd, 0)], ['Moves most like', r => r.alike.length ? ev.stocks[r.alike[0][0]].name : null, r => r.alike.length ? ev.stocks[r.alike[0][0]].name : 'N/A', 'l'], ['Best p-value', r => r.closest[0][2], r => pval(r.closest[0][2])],
+  ], () => { const q = $('sq').value.trim().toLowerCase(); return { list: all.filter(r => (!sec.value || r.sector === sec.value) && (!q || `${r.name} ${r.id} ${r.about}`.toLowerCase().includes(q))), empty: ev.excluded.some(x => q && x.toLowerCase().includes(q)) ? 'That stock is left out because its true past prices could not be rebuilt from our source.' : 'No stock matches. Try a name like Cipla, or choose All sectors.' }; }, 0, true);
+  $('sq').oninput = draw; sec.onchange = draw;
+  $('stock-note').textContent = `Figures to ${day(prof.as_of)}, dividends included. Worst fall is since December 2018. Past returns say nothing about future ones.`;
+}
+
+function pairs(ev, det, cityRef) {
+  const n = ev.stocks.length, idx = pairIndex(n), info = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const k = info.length, ps = ev.p.map(r => r[k]), got = ps.filter(p => p !== null), best = got.length ? Math.min(...got) : null;
+    info.push({ k, i, j, name: `${ev.stocks[i].name} and ${ev.stocks[j].name}`, find: `${ev.stocks[i].name} ${ev.stocks[i].id} ${ev.stocks[j].name} ${ev.stocks[j].id}`.toLowerCase(), same: ev.stocks[i].sector === ev.stocks[j].sector, best, tested: got.length, under: got.filter(p => p <= 0.05).length, latest: det.latest[k] });
+  }
+  sectorSelect(ev, $('pa')); sectorSelect(ev, $('pb'));
+  function show(k, turn = true) {
+    const it = info[k], ps = ev.p.map(r => r[k]), W = 760, H = 270, B = 34, T = 24, top = 5.7, y = v => T + (top - v) / top * (H - T - B), bw = W / ps.length;
+    const svg = h('svg:svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': it.tested ? `Strength of evidence at ${it.tested} dates. The best p-value was ${pval(it.best)}.` : 'Never tested' });
+    ps.forEach((p, d) => { if (p !== null) svg.append(h('svg:rect', { x: d * bw + 3, width: bw - 6, y: y(-Math.log10(p)), height: Math.max(1, y(0) - y(-Math.log10(p))), rx: 2, fill: ev.phase[d] === 'holdout' ? '#b8145a' : '#3a33a8' }, h('svg:title', {}, `${day(ev.dates[d])}: p = ${pval(p)}`))); });
+    svg.append(h('svg:polyline', { points: ev.lone.flatMap((l, d) => [`${d * bw},${y(-Math.log10(l))}`, `${(d + 1) * bw},${y(-Math.log10(l))}`]).join(' '), fill: 'none', stroke: '#17143f', 'stroke-width': 2, 'stroke-dasharray': '7 5' }), h('svg:text', { x: W, y: y(-Math.log10(ev.lone.at(-1))) - 9, 'text-anchor': 'end' }, 'Luck line'));
+    for (const d of [0, 8, 15, 22]) svg.append(h('svg:text', { x: (d + 0.5) * bw, y: H - 8, 'text-anchor': d === 0 ? 'start' : d === 22 ? 'end' : 'middle' }, day(ev.dates[d])));
+    const [lp, lb, lh, lc] = it.latest, counts = {}, row = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
+    ps.forEach((p, d) => { if (p !== null) reasons(ev, det, d, k).forEach(t => { counts[t] = (counts[t] ?? 0) + 1; }); });
+    const star = ev.luck_pass.find(x => x[1] === k);
+    $('pair-view').replaceChildren(!it.tested ? h('p', { class: 'pair-say' }, `${it.name} could not be tested. One of them had missing or unreliable prices.`) : h('div', { class: 'pair-grid' },
+      h('div', {}, h('p', { class: 'pair-say' }, `${it.name} failed at all ${it.tested} dates.`), star ? h('p', { class: 'note' }, `On ${day(star[0])} this was the only pair in the whole study to cross the luck line. It still failed, because ${WHY.hedge_ratio_unstable}.`) : null,
+        h('dl', {}, row('Best p-value', pval(it.best)), row('Dates under 0.05 before correction', `${it.under} of ${it.tested}`), row('Latest p-value', lp === null ? 'Not tested' : pval(lp)), row('Latest hedge ratio', num(lb)), row('Latest half-life', lh === null ? 'N/A' : `${num(lh, 0)} sessions`), row('Latest daily correlation', num(lc)))),
       h('div', {}, h('div', { class: 'key' }, h('span', {}, h('i', { style: 'border-color:#3a33a8' }), 'Development'), h('span', {}, h('i', { style: 'border-color:#b8145a' }), 'Final test')), svg,
-        h('p', { class: 'note' }, 'Taller bars mean stronger evidence. Most common reasons it failed: ' + Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t} (${n} dates)`).join('; ') + '.'))));
-    const [a, b] = ev.pairs[k].split('|'); if (![$('pa').value, $('pb').value].includes(a) || ![$('pa').value, $('pb').value].includes(b)) { $('pa').value = a; $('pb').value = b; }
-    for (const tr of $('pair-table').tBodies[0].rows) tr.toggleAttribute('aria-selected', false), Number(tr.dataset.k) === k && tr.setAttribute('aria-selected', 'true');
-    cityRef.current?.focus(ps.indexOf(info[k].best), k);
+        h('p', { class: 'note' }, 'Taller bars mean stronger evidence. Most common reasons it failed: ' + Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => `${t} (${many(c, 'date')})`).join('; ') + '.'),
+        h('p', { class: 'note' }, 'More about ', h('a', { href: `stocks/${ev.stocks[it.i].slug}.html` }, ev.stocks[it.i].name), ' and ', h('a', { href: `stocks/${ev.stocks[it.j].slug}.html` }, ev.stocks[it.j].name), '.'))));
+    $('pa').value = it.i; $('pb').value = it.j;
+    if (turn && it.tested) cityRef.focus?.(ps.indexOf(it.best), k);
   }
-  const choose = () => {
-    const a = $('pa').value, b = $('pb').value;
-    if (a === b) { $('pair-view').replaceChildren(h('p', { class: 'pair-say' }, 'Choose two different stocks.')); return; }
-    show(ev.pairs.indexOf([a, b].sort().join('|')));
-  };
+  const choose = () => { const a = Number($('pa').value), b = Number($('pb').value); if (a === b) $('pair-view').replaceChildren(h('p', { class: 'pair-say' }, 'Choose two different stocks.')); else { show(idx(a, b)); $('pa').value = a; $('pb').value = b; } };
   $('pa').onchange = choose; $('pb').onchange = choose;
-  const cols = [['Pair', i => nice(i.k), t => t], ['Best p-value', i => i.best, pval], ['Dates under 0.05', i => i.under, String], ['Latest p-value', i => i.latest[0], pval], ['Hedge ratio', i => i.latest[1], num], ['Half-life, sessions', i => i.latest[2], v => num(v, 0)], ['Correlation', i => i.latest[3], num]];
-  let sort = 1, up = true;
-  function rows() {
-    const q = $('q').value.trim().toLowerCase(), f = cols[sort][1];
-    const list = info.filter(i => !q || (nice(i.k) + ' ' + ev.pairs[i.k]).toLowerCase().includes(q)).sort((a, b) => { const x = f(a) ?? Infinity, y = f(b) ?? Infinity; return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1); });
-    $('pair-table').tBodies[0].replaceChildren(...(list.length ? list.map(i => h('tr', { 'data-k': i.k }, cols.map(([, g, fm], c) => h('td', {}, c ? fm(g(i)) : h('button', { type: 'button', onclick: () => { show(i.k); $('pairs').scrollIntoView(); } }, g(i)))))) : [h('tr', {}, h('td', { colspan: cols.length }, 'No stock matches. Try Infosys, SBI (as State Bank) or Cipla.'))]));
-  }
-  $('pair-table').tHead.append(h('tr', {}, cols.map(([t], c) => h('th', { scope: 'col', 'aria-sort': c === sort ? 'ascending' : null }, h('button', { type: 'button', onclick: e => { up = sort === c ? !up : true; sort = c; for (const th of $('pair-table').tHead.rows[0].cells) th.removeAttribute('aria-sort'); e.target.closest('th').setAttribute('aria-sort', up ? 'ascending' : 'descending'); rows(); } }, t)))));
-  $('q').oninput = rows; rows();
-  $('pa').value = 'INFY'; $('pb').value = 'TCS'; choose();
+  const LIMIT = 60, draw = sortable($('pair-table'), [
+    ['Pair', r => r.name.toLowerCase(), r => h('button', { type: 'button', onclick: () => { show(r.k); $('pairs').scrollIntoView(); } }, r.name)], ['Best p-value', r => r.best, r => r.best === null ? 'N/A' : pval(r.best)], ['Dates under 0.05', r => r.under, r => `${r.under} of ${r.tested}`, null, true],
+    ['Latest p-value', r => r.latest[0], r => r.latest[0] === null ? 'N/A' : pval(r.latest[0])], ['Hedge ratio', r => r.latest[1], r => num(r.latest[1])], ['Half-life, sessions', r => r.latest[2], r => num(r.latest[2], 0)], ['Correlation', r => r.latest[3], r => num(r.latest[3]), null, true],
+  ], () => {
+    const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), list = info.filter(r => (!$('same').checked || r.same) && q.every(w => r.find.includes(w)));
+    $('pair-count').textContent = `${list.length > LIMIT ? `Showing ${LIMIT} of ${list.length.toLocaleString('en-IN')} pairs. Search or sort to see others.` : many(list.length, 'pair') + '.'} Latest figures use the 504 sessions to ${day(det.as_of)}. These are statistics, not trading signals.`;
+    return { list, limit: LIMIT, empty: 'No pair matches. Try one stock name, such as Cipla.' };
+  }, 1, true);
+  $('q').oninput = draw; $('same').onchange = draw;
+  const [sd, sk] = ev.luck_pass.length ? [ev.dates.indexOf(ev.luck_pass[0][0]), ev.luck_pass[0][1]] : [ev.dates.length - 1, 0];
+  show(sk, false); return [sd, sk];
+}
+
+function sectors(ev) {
+  const [a, b] = ev.same_sector, [c, d] = ev.cross_sector;
+  $('sector-say').textContent = `A little more than others do. ${pct(a / b, 1)} of same-sector tests looked promising, against ${pct(c / d, 1)} across sectors. Luck alone would give about 5%.`;
+  const rows = [...ev.by_sector].sort((x, y) => y.promising / y.tests - x.promising / x.tests), max = Math.max(...rows.map(r => r.promising / r.tests));
+  $('sector-bars').style.setProperty('--luck', `${0.05 / max * 100}%`);
+  $('sector-bars').append(...rows.map(r => h('div', {}, h('span', {}, r.sector), h('span', { class: 'track' }, h('i', { style: `width:${r.promising / r.tests / max * 100}%` })), h('strong', {}, pct(r.promising / r.tests, 1)), h('small', {}, many(r.tests, 'test')))), h('p', { class: 'luck-key' }, 'The dashed line marks 5%, about what luck alone would give.'));
+}
+
+function skyline(ev, det, make, start) {
+  const c = make($('city'), ev, $('plane-label'), (d, k) => {
+    const n = ev.stocks.length; let i = 0, q = k; while (q >= n - 1 - i) { q -= n - 1 - i; i++; }
+    $('ro-pair').textContent = `${ev.stocks[i].name} and ${ev.stocks[i + 1 + q].name}`;
+    $('ro-text').textContent = `P-value ${pval(ev.p[d][k])}. ${lead(ev, det, d, k)}`;
+  });
+  const sl = $('city-date'), btn = $('city-play'); let timer = null;
+  const say = d => { $('city-when').textContent = `${day(ev.dates[d])}${ev.phase[d] === 'holdout' ? ', final test' : ''}`; sl.setAttribute('aria-valuetext', $('city-when').textContent); };
+  const clear = () => { $('ro-pair').textContent = `${ev.p[sl.value].filter(p => p !== null).length.toLocaleString('en-IN')} pairs tested`; $('ro-text').textContent = 'Point at a tower to see its pair. White towers in front are pairs from the same sector.'; };
+  const stop = () => { clearInterval(timer); timer = null; btn.textContent = 'Play'; btn.setAttribute('aria-label', 'Play through all test dates'); };
+  sl.max = ev.dates.length - 1; sl.value = start[0]; say(start[0]);
+  sl.oninput = () => { stop(); say(+sl.value); clear(); c.date(+sl.value); };
+  btn.onclick = () => {
+    if (timer) { stop(); return; }
+    if (+sl.value === +sl.max) sl.value = -1;
+    const step = () => { sl.value = +sl.value + 1; say(+sl.value); clear(); c.date(+sl.value); if (+sl.value === +sl.max) stop(); };
+    btn.textContent = 'Pause'; btn.setAttribute('aria-label', 'Pause'); timer = setInterval(step, 1100);
+  };
+  c.start(...start);
+  return { focus(d, k) { stop(); sl.value = d; say(d); c.focus(d, k); } };
 }
 
 /* ---------- one trade ---------- */
@@ -227,22 +285,31 @@ const WORDS = [
   ['Survivorship bias', 'Testing only companies that are still around makes the past look easier than it was.'],
 ];
 
+const FAQ = [
+  ['Is this telling me what to buy?', 'No. It tests an idea on past prices. It does not know your situation, and past results do not predict future ones.'],
+  ['If nothing passed, what use is it?', 'It shows how hard the idea is to prove. Many backtests look good only because someone kept trying until one did. Here you can see every attempt.'],
+  ['Does this prove pairs trading does not work in India?', 'No. It covers large stocks, daily prices and one strict set of rules. Other stocks, shorter time frames or looser rules could give other answers, and more false alarms.'],
+  ['Why did one pair cross the luck line and still fail?', 'The luck line is only one check. Mahindra & Mahindra and Tata Steel crossed it in June 2024, but the ratio between them had shifted between the two halves of the window. A shifting ratio makes a hedge unreliable.'],
+  ['Why are Reliance, ITC and Bharti Airtel missing?', 'Our price source rewrites their older prices after spin-offs or rights issues, and the prices people really traded at cannot be rebuilt from it. Leaving them out is safer than testing wrong prices.'],
+  ['Can I test other stocks?', 'Yes. Choose “My own CSV files” in the backtester. It needs dates and unadjusted daily prices, and the sample files show the format.'],
+  ['Is my data sent anywhere?', 'No. The backtest runs inside your browser, and your files stay on your device.'],
+  ['Where are the company accounts and valuation ratios?', 'Not here. This site studies how prices move together. Look up accounts on the exchange or company website.'],
+];
+
 async function main() {
   $('words').append(...WORDS.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
+  $('faq').append(...FAQ.map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a))));
   costs();
   const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
-  const cityRef = {}, rib = {}, [ev, demo] = await Promise.all([get('data/evidence.json'), get('data/demo.json')]);
+  const cityRef = {}, rib = {}, [ev, det, prof, demo] = await Promise.all(['evidence', 'detail', 'profiles', 'demo'].map(f => get(`data/${f}.json`)));
   $('run-id').textContent = ev.run_id;
+  $('excluded').textContent = `${ev.excluded.slice(0, -1).join(', ')} and ${ev.excluded.at(-1)} are left out, because their true past prices could not be rebuilt from our source.`;
   $('limitations').append(...ev.limitations.map(t => h('li', {}, t)));
   render(demo, 'This is a stored example, made with the settings shown. Run it yourself to check it.');
-  pairs(ev, cityRef);
+  stocks(ev, prof); const start = pairs(ev, det, cityRef); sectors(ev);
   try {
     const [{ city }, { ribbon }] = await Promise.all([import('./city.js'), import('./ribbon.js')]);
-    cityRef.current = city($('city'), ev, $('plane-label'), (d, k) => {
-      $('ro-pair').textContent = ev.pairs[k].split('|').map(s => ev.names[s]).join(' and ');
-      const why = ev.grid.why[d][k].map(c => WHY[ev.codes[c]]);
-      $('ro-text').textContent = `Tested ${day(ev.dates[d])}${ev.phase[d] === 'holdout' ? ' in the final test' : ''}. P-value ${pval(ev.grid.p[d][k])}; a lone pair needs ${ev.lone_p.toFixed(5)}. It failed because ${why[0]}.`;
-    });
+    Object.assign(cityRef, skyline(ev, det, city, start));
     rib.current = ribbon($('ribbon'), demo.ribbon);
   } catch (e) { // no WebGL: the same data is in the pair lookup and the step text
     console.warn('3D view unavailable', e); document.body.classList.add('nogl'); $('plane-label').hidden = true;

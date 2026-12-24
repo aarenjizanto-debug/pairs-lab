@@ -2,7 +2,7 @@
 
 **[Open the free website](https://aarenjizanto-debug.github.io/pairs-lab/)**. It runs this same engine in your browser, with no account and no uploads.
 
-![Skyline of 1,518 pair tests, all below the level needed to pass](site/share.png)
+![Skyline of pair tests, with one tower crossing the luck line](site/share.png)
 
 A research tool that asks one question: **did the portfolio make money after every cost on data excluded from strategy design?** "No" and "nothing qualified" are valid answers.
 
@@ -24,7 +24,8 @@ python3 -m venv .venv
 | What | Command |
 |---|---|
 | Offline demo, fictional stocks (about 40 seconds) | `.venv/bin/python -m quantlab_pairs demo` |
-| Real NSE data, current watchlist | `.venv/bin/python -m quantlab_pairs run --source yahoo` |
+| Real NSE data, 12 stocks | `.venv/bin/python -m quantlab_pairs run --source yahoo` |
+| Real NSE data, 48 stocks (about a minute) | `.venv/bin/python -m quantlab_pairs run --source yahoo50 --no-sensitivity --workers 8` |
 | Dashboard | `.venv/bin/python -m streamlit run quantlab_pairs/ui/dashboard.py` |
 | All tests, in parallel (about a minute) | `./run_tests.sh` |
 
@@ -59,7 +60,7 @@ Data and results stay on this computer and are excluded from version control.
 
 ## The website
 
-`site/` is a static site, so it can be hosted free anywhere. After changing the engine or a page, run `.venv/bin/python build_site.py`. It needs your own historical run in `research_log`. Use `build_site.py --pages` to rebuild only the pages, for example after changing the address in `site_config.json`. `streamlit_app.py` starts a restricted version of the dashboard for a server, if you ever need one.
+`site/` is a static site, so it can be hosted free anywhere. After changing the engine or a page, run `.venv/bin/python build_site.py`. It needs the 48-stock run named in `site_config.json` and its data snapshot. Stock names and descriptions are in `site_stocks.py`. Use `build_site.py --pages` to rebuild only the pages, for example after changing the address in `site_config.json`. `streamlit_app.py` starts a restricted version of the dashboard for a server, if you ever need one.
 
 ## Copyright
 

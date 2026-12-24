@@ -1,4 +1,5 @@
 """The public website must show what the engine produces, and nothing it should not."""
+import html
 import json
 import re
 import shutil
@@ -40,18 +41,51 @@ def test_stored_example_is_reproduced_by_the_engine():
     assert r["z"][r["sessions"].index(t["decision_session"])] == pytest.approx(t["entry_z"], abs=1e-3)
 
 
+def load(name):
+    return json.loads((SITE / "data" / f"{name}.json").read_text())
+
+
 def test_skyline_counts_are_consistent(ev):
-    p = np.array(ev["grid"]["p"])
-    assert p.shape == (23, 66) and p.size == ev["tests"] == 1518 and p.min() == pytest.approx(ev["min_p"])
-    assert (p <= 0.05).sum() == ev["raw_pass"] and (np.array(ev["grid"]["adj"]) <= 0.05).sum() == ev["adjusted_pass"] == 0
-    assert ev["lone_p"] == pytest.approx(0.05 / (66 * sum(1 / k for k in range(1, 67)))) and p.min() > ev["lone_p"]
-    assert all(ev["grid"]["why"][d][k] for d in range(23) for k in range(66))
-    page = (SITE / "index.html").read_text()
-    assert "1,518 tests of real stock pairs. None passed." in page and "All 66 pairs" in page
+    n, p = len(ev["stocks"]), np.array([[np.nan if x is None else x for x in r] for r in ev["p"]], float)
+    assert p.shape == (len(ev["dates"]), n * (n - 1) // 2) and np.isfinite(p).sum() == ev["tests"] == sum(ev["family"])
+    assert (np.isfinite(p).sum(axis=1) == ev["family"]).all() and (p <= 0.05).sum() == pytest.approx(ev["raw_pass"], abs=5)  # shown to 3 digits
+    for m, lone in zip(ev["family"], ev["lone"]):
+        assert lone == pytest.approx(0.05 / (m * sum(1 / k for k in range(1, m + 1))), rel=1e-3)
+    assert ev["qualified"] == 0 and ev["holdout"]["trades"] == 0 and ev["holdout"]["net"] == 0
+    # every pair that crossed the luck line is listed, and each one failed a different check
+    det = load("detail")
+    bit = 1 << det["codes"].index("adjusted_p_above_alpha")
+    crossed = {(ev["dates"][d], k) for d, r in enumerate(det["why"]) for k, w in enumerate(r) if w is not None and not w & bit}
+    assert crossed == {(d, k) for d, k, _ in ev["luck_pass"]} and all(det["why"][ev["dates"].index(d)][k] for d, k in crossed)
+    assert sum(ev["same_sector"][1:] + ev["cross_sector"][1:]) == ev["tests"]
+
+
+def test_page_wording_matches_the_data(ev):
+    page, app = (SITE / "index.html").read_text(), (SITE / "app.js").read_text()
+    n = len(ev["stocks"])
+    assert f"{ev['tests']:,} tests of real stock pairs. None passed." in page and f"All {n * (n - 1) // 2:,} pairs" in page
+    assert "this larger run is exploratory" in page and len(ev["luck_pass"]) == 1 and "Only one ever crossed the luck line" in page
+    d, k, _ = ev["luck_pass"][0]
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    names = [ev["stocks"][x]["name"] for x in pairs[k]]
+    assert names == ["Mahindra & Mahindra", "Tata Steel"] and d.startswith("2024-06") and f"{names[0]} and {names[1]} crossed it in June 2024" in app
+
+
+def test_every_stock_has_a_page_with_its_own_figures(ev):
+    prof, sitemap = load("profiles"), (SITE / "sitemap.xml").read_text()
+    files = {f.stem for f in (SITE / "stocks").glob("*.html")}
+    assert files == {s["slug"] for s in ev["stocks"]} and len(files) == len(ev["stocks"])
+    for s in ev["stocks"]:
+        t, q = (SITE / "stocks" / f"{s['slug']}.html").read_text(), prof["stocks"][s["id"]]
+        assert html.escape(s["name"]) in t and html.escape(q["about"]) in t and f"{q['tests']:,} pair tests" in t and f"/stocks/{s['slug']}.html" in sitemap
+        assert "not investment advice" in t and "All rights reserved" in t and set(re.findall(r'href="([a-z-]+)\.html"', t)) <= files
+        assert -1 < q["mdd"] < 0 and all(-1 < x < 5 for x in q["years"].values()) and len(q["closest"]) == 5
 
 
 def test_no_provider_prices_or_private_paths_are_published(ev):
-    assert set(ev["grid"]) == {"p", "adj", "beta", "hl", "corr", "why"}
+    assert not {"price", "close", "open"} & {k for name in ("evidence", "detail") for k in load(name)}
+    assert all(set(q) == {"about", "note", "r12", "vol", "mdd", "peak", "low", "best", "worst", "turnover_cr", "years", "alike", "closest", "tests"}
+               for q in load("profiles")["stocks"].values())
     for f in SITE.rglob("*"):
         if f.suffix in (".json", ".js", ".html", ".css", ".xml", ".txt", ".csv") and "vendor" not in f.parts:
             t = f.read_text()

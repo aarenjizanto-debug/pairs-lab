@@ -25,7 +25,7 @@ from quantlab_pairs.ui import public  # noqa: E402
 from quantlab_pairs.report import (folds_display, friction_display, rejection_counts, sensitivity_display,  # noqa: E402
                                    tidy, trades_display)
 
-SOURCES = {"Real NSE data (current watchlist)": "yahoo", "Import CSV or Parquet": "bundle",
+SOURCES = {"Real NSE data (current watchlist)": "yahoo", "Real NSE data (48 large stocks, slower)": "yahoo50", "Import CSV or Parquet": "bundle",
            "NSE bhavcopy folder": "bhavcopy", "Synthetic demo (offline)": "demo"}
 if public.ENABLED:
     SOURCES = {"Synthetic demo": "demo", "Upload your own CSV files": "bundle"}
@@ -82,7 +82,7 @@ def sidebar() -> None:
         with st.expander("More settings"):
             allp = st.checkbox("Exploratory: test pairs across sectors")
             wl = st.text_input("Custom watchlist (comma-separated)")
-            refresh = src == "yahoo" and st.checkbox("Download a new data snapshot")
+            refresh = src in ("yahoo", "yahoo50") and st.checkbox("Download a new data snapshot")
             sens = st.checkbox("Run development sensitivity tests", value=True)
             base = Config().to_dict()
             txt = json.dumps(base, indent=1)

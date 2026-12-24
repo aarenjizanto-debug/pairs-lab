@@ -19,6 +19,20 @@ class FormationCache:
     def __init__(self, data: MarketData):
         self.data, self.store = data, {}
 
+    def prewarm(self, cfg: Config, cutoffs: list[int], workers: int) -> None:
+        """Fit several cutoffs in parallel processes. Results are identical; only the wait is shorter."""
+        if workers <= 1:
+            return
+        from concurrent.futures import ProcessPoolExecutor
+        try:
+            pool = ProcessPoolExecutor(workers)
+        except (OSError, NotImplementedError):  # locked-down systems: provider() fits them one at a time instead
+            return
+        with pool as ex:
+            jobs = {c: ex.submit(run_formation, self.data, c, cfg) for c in cutoffs}
+            for c, j in jobs.items():
+                self.store[(c, cfg.protocol.formation, cfg.stats, cfg.universe)] = j.result()
+
     def provider(self, cfg: Config) -> Callable[[int], Formation]:
         def get(cutoff: int) -> Formation:
             k = (cutoff, cfg.protocol.formation, cfg.stats, cfg.universe)

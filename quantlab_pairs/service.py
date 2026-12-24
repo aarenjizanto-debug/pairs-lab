@@ -28,7 +28,7 @@ from .statistics import Formation, run_formation
 
 ROOT = Path(os.environ.get("QUANTLAB_PAIRS_HOME", Path(__file__).resolve().parent.parent))
 Progress = Callable[[float, str], None]
-SOURCES = ("auto", "yahoo", "bundle", "bhavcopy", "demo")
+SOURCES = ("auto", "yahoo", "yahoo50", "bundle", "bhavcopy", "demo")
 
 
 def log_dir() -> Path:
@@ -77,12 +77,14 @@ def load_source(source: str, cfg: Config, path: str | None = None, tables: str |
         mode = MODE_SYNTHETIC if d.meta.get("synthetic") else cfg.mode if cfg.mode != MODE_SYNTHETIC else MODE_ASSUMPTIONS
         return Loaded(_trail(d, cfg), mode)
     notes: list[str] = []
-    snap = yahoo.latest_snapshot(cache_dir())
+    prefix = source if source in yahoo.SETS else "yahoo"
+    snap = yahoo.latest_snapshot(cache_dir(), prefix)
     want = latest_completed_session()
     fresh = snap is not None and json.loads((snap / "manifest.json").read_text())["end"] >= str(want.date())
     if refresh or not fresh:
         try:
-            snap = yahoo.fetch_snapshot(cache_dir(), years=cfg.protocol.trailing_years, progress=progress)
+            snap = yahoo.fetch_snapshot(cache_dir(), yahoo.SETS[prefix], years=cfg.protocol.trailing_years,
+                                        progress=progress, prefix=prefix)
         except Exception as e:  # offline, blocked or provider failure
             if snap is None:
                 raise RuntimeError(f"The real-data feed is unavailable and no local snapshot exists ({type(e).__name__}: {e})") from e
@@ -208,7 +210,8 @@ def _clean(o):
 
 
 # ---------------------------------------------------------------- run -----
-def run_experiment(loaded: Loaded, cfg: Config, sensitivity: bool = True, progress: Progress = lambda *_: None) -> RunView:
+def run_experiment(loaded: Loaded, cfg: Config, sensitivity: bool = True, progress: Progress = lambda *_: None,
+                   workers: int = 1) -> RunView:
     d, mode = loaded.data, loaded.mode
     cfg = for_mode(cfg, mode)
     if d.meta.get("synthetic") != (mode == MODE_SYNTHETIC):
@@ -252,6 +255,7 @@ def run_experiment(loaded: Loaded, cfg: Config, sensitivity: bool = True, progre
         sealed = SealedData(d, plan)
         dev = sealed.development
         cache = FormationCache(dev)
+        cache.prewarm(cfg, [b.cutoff for b in plan.development], workers)
         s_dev = simulate(dev, cfg, list(plan.development), "development", cache.provider(cfg),
                          progress=lambda p, m: progress(0.45 * p, m))
         cfg2 = cfg.with_(cost={"friction_multiplier": 2 * cfg.cost.friction_multiplier})
@@ -280,6 +284,7 @@ def run_experiment(loaded: Loaded, cfg: Config, sensitivity: bool = True, progre
                        start=str(h0.date()), end=str(h1.date()), reused=bool(prev))
             full = sealed.open_holdout(lock, key)
             hc = FormationCache(full)
+            hc.prewarm(cfg, [b.cutoff for b in plan.holdout], workers)
             s_out = simulate(full, cfg, list(plan.holdout), "holdout", hc.provider(cfg),
                              progress=lambda p, m: progress(0.75 + 0.15 * p, m))
             s_out2 = simulate(full, cfg2, list(plan.holdout), "holdout", hc.provider(cfg2))

@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--all-pairs", action="store_true", help="separate exploratory mode: ignore sectors")
     r.add_argument("--watchlist", help="comma-separated symbols")
     r.add_argument("--refresh", action="store_true", help="download a new snapshot")
+    r.add_argument("--workers", type=int, default=1, help="fit formation dates in parallel processes")
     r.add_argument("--no-sensitivity", action="store_true")
     sub.add_parser("demo", help="offline synthetic demo")
     sub.add_parser("history", help="list completed runs")
@@ -99,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{e}\nNo usable real history. Running the separate offline demo instead.", file=sys.stderr)
             loaded = service.load_source("demo", cfg)
         print(f"Mode: {MODE_LABELS[loaded.mode]}", file=sys.stderr)
-        v = service.run_experiment(loaded, cfg, sensitivity=demo or not a.no_sensitivity, progress=progress)
+        v = service.run_experiment(loaded, cfg, sensitivity=demo or not a.no_sensitivity, progress=progress,
+                                   workers=getattr(a, "workers", 1))
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         print(f"Could not run: {e}", file=sys.stderr)
         return 2

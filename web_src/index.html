@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pairs Lab: free pairs trading backtester for Indian stocks</title>
-<meta name="description" content="Test a pairs trading idea on dates it never trained on, after every cost. Free, and runs in your browser. Includes 1,518 published tests on NSE stocks.">
+<meta name="description" content="Test a pairs trading idea on dates it never trained on, after every cost. Free, and runs in your browser. Includes __N_TESTS__ published tests on __N_STOCKS__ large NSE stocks.">
 <link rel="canonical" href="__SITE_URL__">
 <meta property="og:type" content="website">
-<meta property="og:title" content="1,518 tests of real stock pairs. None passed.">
+<meta property="og:title" content="__N_TESTS__ tests of real stock pairs. None passed.">
 <meta property="og:description" content="A free pairs trading backtester for Indian stocks. Runs in your browser.">
 <meta property="og:url" content="__SITE_URL__">
 <meta property="og:image" content="__SITE_URL__share.png">
@@ -23,19 +23,22 @@
 <a class="skip" href="#backtest">Skip to the backtester</a>
 <header class="top">
   <a class="brand" href="#top"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 20C9 6 13 25 19 13S27 9 29 11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M3 25C9 13 14 21 19 19S26 16 29 18" fill="none" stroke="#f7a600" stroke-width="2.6" stroke-linecap="round"/></svg><span>Pairs Lab <small>by QuantLab India</small></span></a>
-  <nav aria-label="Main"><a href="#backtest">Backtest</a><a href="#pairs">Pair lookup</a><a href="#trade">One trade</a><a href="#costs">Costs</a><a href="#learn">Learn</a><a href="__REPO_URL__">Source code</a></nav>
+  <nav aria-label="Main"><a href="#backtest">Backtest</a><a href="#stocks">Stocks</a><a href="#pairs">Pair lookup</a><a href="#costs">Costs</a><a href="#learn">Learn</a><a href="__REPO_URL__">Source code</a></nav>
 </header>
 
 <main id="top">
 <section class="hero">
-  <canvas id="city" role="img" aria-label="Three-dimensional skyline of 1,518 pair tests. Every tower stops below the plane that marks a pass. The pair lookup below gives the same data as text."></canvas>
-  <p id="plane-label" class="plane-label" hidden>The height one pair needs to pass</p>
+  <canvas id="city" role="img" aria-label="Three-dimensional skyline of pair tests, one tower for each pair on the chosen date. Across all dates one tower crosses the luck line. The pair lookup below gives the same data as text."></canvas>
+  <p id="plane-label" class="plane-label" hidden>The luck line</p>
   <div class="hero-text">
-    <h1>1,518 tests of real stock pairs. None passed.</h1>
-    <p>Each tower is one test of two NSE stocks. Taller means stronger evidence that they move together. Pairs Lab gives your own idea the same test, free, in your browser.</p>
+    <h1>__N_TESTS__ tests of real stock pairs. None passed.</h1>
+    <p>Each tower is one pair of NSE stocks. Taller means stronger evidence that they move together. Only one ever crossed the luck line, and it failed the next check.</p>
     <div class="actions"><a class="btn sun" href="#backtest">Run a backtest</a><a class="btn line" href="#pairs">Look up a pair</a></div>
   </div>
-  <div class="readout" id="city-readout"><p><strong id="ro-pair">Point at a tower</strong></p><p id="ro-text">Drag to turn the skyline. White towers belong to the final test, on dates kept out of the design.</p></div>
+  <div class="readout" id="city-readout">
+    <div class="when"><button type="button" class="play" id="city-play" aria-label="Play through all test dates">Play</button><label for="city-date">Test date</label><input type="range" id="city-date" min="0" max="0" step="1" value="0"><output id="city-when" for="city-date"></output></div>
+    <div aria-live="polite"><p><strong id="ro-pair">Point at a tower</strong></p><p id="ro-text">White towers in front are pairs from the same sector.</p></div>
+  </div>
 </section>
 
 <section id="backtest" class="wrap">
@@ -70,15 +73,30 @@
   </div>
 </section>
 
+<section id="stocks" class="wrap">
+  <h2>Explore __N_STOCKS__ stocks</h2>
+  <p class="lead">Open a stock to see its yearly returns, its worst fall, the stocks that move most like it and the pairs that came closest.</p>
+  <div class="filter"><label for="sq">Find a stock</label><input id="sq" type="search" placeholder="Infosys" autocomplete="off"><label for="ssec">Sector</label><select id="ssec"><option value="">All sectors</option></select></div>
+  <div class="scroll tall" tabindex="0" role="region" aria-label="Stocks"><table id="stock-table"><thead></thead><tbody></tbody></table></div>
+  <p class="note" id="stock-note"></p>
+</section>
+
 <section id="pairs" class="wrap">
   <h2>Look up a pair</h2>
-  <p class="lead">Twelve large NSE stocks, tested against each other at 23 dates from February 2021 to September 2026. Each test used only the 504 sessions up to its date.</p>
+  <p class="lead">Every pair was tested on up to __N_DATES__ dates from February 2021 to September 2026. Each test used only the 504 sessions up to its date.</p>
   <div class="pick"><label for="pa">First stock</label><select id="pa"></select><label for="pb">Second stock</label><select id="pb"></select></div>
   <div id="pair-view" aria-live="polite"></div>
-  <h3>All 66 pairs</h3>
-  <div class="filter"><label for="q">Find a stock</label><input id="q" type="search" placeholder="Infosys" autocomplete="off"></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="All 66 pairs"><table id="pair-table"><thead></thead><tbody></tbody></table></div>
-  <p class="note">Latest figures use the 504 sessions to 23 December 2026. Statistics only: this is not a price feed or a trading signal.</p>
+  <h3>All __N_PAIRS__ pairs</h3>
+  <div class="filter"><label for="q">Find a stock</label><input id="q" type="search" placeholder="Tata Steel" autocomplete="off"><label class="check"><input type="checkbox" id="same"> Same sector only</label></div>
+  <div class="scroll tall" tabindex="0" role="region" aria-label="All pairs"><table id="pair-table"><thead></thead><tbody></tbody></table></div>
+  <p class="note" id="pair-count"></p>
+</section>
+
+<section id="sectors" class="wrap">
+  <h2>Do stocks in one sector move together?</h2>
+  <p class="lead" id="sector-say"></p>
+  <div id="sector-bars" class="bars"></div>
+  <p class="note">Bars show the share of tests with a p-value of 0.05 or less, before correcting for luck. The same pairs were tested on many overlapping dates, so treat small differences as noise.</p>
 </section>
 
 <section id="trade" class="band">
@@ -103,8 +121,8 @@
   <h2>How the test works</h2>
   <ol class="method">
     <li><h3>Hide the last 252 sessions</h3><p>About a year of prices is locked away before anything is designed. The final answer comes only from there.</p></li>
-    <li><h3>Look for pairs that move together</h3><p>Every pair gets an Engle–Granger cointegration test on 504 sessions. Similar daily moves are not enough.</p></li>
-    <li><h3>Correct for luck</h3><p>Test 66 pairs and a few will look good by chance. A Benjamini–Yekutieli correction raises the bar to match.</p></li>
+    <li><h3>Look for pairs that move together</h3><p>Every pair gets an Engle–Granger cointegration test on 504 sessions. The link must also hold in both halves of that window.</p></li>
+    <li><h3>Correct for luck</h3><p>Test a thousand pairs and about fifty will look good by chance. A Benjamini–Yekutieli correction raises the bar to match.</p></li>
     <li><h3>Decide at the close, trade at the next open</h3><p>Orders never see tomorrow’s price. Stops can be jumped by an overnight gap, and the loss is kept.</p></li>
     <li><h3>Charge everything</h3><p>Spread, slippage, fees, borrowing and dividends owed all come out. The whole test is then repeated with doubled costs.</p></li>
   </ol>
@@ -112,19 +130,25 @@
   <dl class="words" id="words"></dl>
 </section>
 
+<section id="questions" class="wrap">
+  <h2>Common questions</h2>
+  <div class="faq" id="faq"></div>
+</section>
+
 <section id="limits" class="wrap limits">
   <div><h2>What this cannot tell you</h2><ul id="limitations"></ul></div>
   <div><h2>Check it yourself</h2>
     <ul>
       <li>All the code is <a href="__REPO_URL__">public to read</a>, so you can see how each number is made.</li>
-      <li>__TESTS__ automated tests cover the accounting, the statistics and hidden use of future data.</li>
+      <li>__AUTOTESTS__ automated tests cover the accounting, the statistics and hidden use of future data.</li>
       <li>Each day’s profit must match its trades and costs to within half a paisa, or the run stops.</li>
-      <li>The skyline comes from run <code id="run-id"></code>, the first use of its final-test dates in our log.</li>
+      <li>The skyline comes from run <code id="run-id"></code>. Its final-test dates were first used in our earlier 12-stock run, so this larger run is exploratory. Neither found a pair to trade.</li>
+      <li id="excluded"></li>
       <li>The website does not track repeat use of the same dates. Our own research runs are logged and do.</li>
     </ul></div>
 </section>
 </main>
-<footer><div class="wrap"><p><strong>Copyright © 2026 Aaren Jizanto (QuantLab India). All rights reserved.</strong> The website is free to use. The code and design may not be copied or reused without permission.</p><p>For study only. This is not investment advice or a recommendation to buy or sell. QuantLab India is not affiliated with NSE or any company named here.</p><p>No cookies, no analytics, no account. Python packages load from jsDelivr, which sees your IP address when you run a backtest.</p><p><a href="#backtest">Backtest</a>, <a href="#pairs">pair lookup</a>, <a href="#trade">one trade</a>, <a href="#costs">costs</a>, <a href="#learn">how it works</a>, <a href="__REPO_URL__">source code and copyright terms</a></p></div></footer>
+<footer><div class="wrap"><p><strong>Copyright © 2026 Aaren Jizanto (QuantLab India). All rights reserved.</strong> The website is free to use. The code and design may not be copied or reused without permission.</p><p>For study only. This is not investment advice or a recommendation to buy or sell. QuantLab India is not affiliated with NSE or any company named here.</p><p>No cookies, no analytics, no account. Python packages load from jsDelivr, which sees your IP address when you run a backtest.</p><p><a href="#backtest">Backtest</a>, <a href="#stocks">stocks</a>, <a href="#pairs">pair lookup</a>, <a href="#sectors">sectors</a>, <a href="#trade">one trade</a>, <a href="#costs">costs</a>, <a href="#learn">how it works</a>, <a href="#questions">questions</a>, <a href="__REPO_URL__">source code and copyright terms</a></p></div></footer>
 <script type="module" src="app.js"></script>
 <noscript><p class="wrap">This page needs JavaScript to run backtests. The research and code are in the <a href="__REPO_URL__">source repository</a>.</p></noscript>
 </body>

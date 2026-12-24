@@ -24,6 +24,22 @@ This does not show that pairs trading fails in India. The stock list is short an
 
 **Documented borrowing:** the same data was refused, as intended. It lacks dated listings, eligibility, sectors, borrow terms, collateral and early fee rules.
 
+## Larger run: 48 stocks, exploratory
+
+The same rules were run once on 48 large NSE stocks. The final-test dates had already been used by the 12-stock run, so this is marked exploratory.
+
+| | |
+|---|---|
+| Pair tests | 24,179, on 23 dates |
+| Raw p at or below 0.05 | 1,950 (8.1%) |
+| Crossed the correction for luck | 1: M&M with Tata Steel, 3 Jun 2024, adjusted p 0.038 |
+| Passed every check | 0. That pair's hedge ratio was unstable |
+| Trades and result | 0 trades, ₹0.00 |
+
+Same-sector tests looked promising more often (11.0%) than cross-sector tests (7.8%). The tests overlap in time, so this is a description, not proof.
+
+Reliance, ITC and Bharti Airtel were left out by rule. Yahoo rewrites their older prices after spin-offs or rights issues, so traded prices could not be rebuilt. Bajaj Finance and Bajaj Finserv needed their same-day split and bonus combined (10 for 1); every older price then sits on NSE's price grid. HUL is untested after its December 2025 spin-off, and IndusInd Bank is untested until 2022 because a 45% one-day rise tripped the bad-data rule.
+
 ## Synthetic demo: software check only
 
 These companies are fictional and the relationships were planted, so this profit says nothing about markets.

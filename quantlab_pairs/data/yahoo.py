@@ -12,16 +12,32 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .adjustments import reconstruct_raw_units
+from .adjustments import reconstruct_raw_units, tick_match
 from .calendar import CALENDAR_NAME, latest_completed_session, regular_sessions
 from .model import MarketData, build_market_data
 
 WATCHLIST = ("HDFCBANK", "ICICIBANK", "AXISBANK", "SBIN", "TCS", "INFY", "WIPRO", "HCLTECH",
              "SUNPHARMA", "CIPLA", "DRREDDY", "LUPIN")
+# Large, long-listed NSE names chosen by sector before any of them was tested. Current names, so survivorship applies.
+LARGE = WATCHLIST + (
+    "KOTAKBANK", "INDUSINDBK", "BANKBARODA", "PNB", "BAJFINANCE", "BAJAJFINSV", "TECHM", "DIVISLAB", "MARUTI", "M&M",
+    "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "HINDUNILVR", "ITC", "NESTLEIND", "BRITANNIA", "DABUR", "TATASTEEL", "JSWSTEEL",
+    "HINDALCO", "SAIL", "RELIANCE", "ONGC", "BPCL", "IOC", "GAIL", "NTPC", "POWERGRID", "TATAPOWER", "ULTRACEMCO", "SHREECEM",
+    "AMBUJACEM", "ACC", "TITAN", "ASIANPAINT", "PIDILITIND", "LT", "BHARTIARTL")
+SETS = {"yahoo": WATCHLIST, "yahoo50": LARGE}
+
+# A split and a bonus on one ex-date, where the provider lists only the split. Accepted only because the tick-grid check
+# passes with the combined ratio and fails without it.
+COMBINED_RATIOS = {("BAJFINANCE", "2025-06-16"): 10.0,  # 1:2 split and 4:1 bonus
+                   ("BAJAJFINSV", "2022-09-13"): 10.0}  # 1:5 split and 1:1 bonus
+# Spin-offs the provider neither lists nor adjusts for. The engine quarantines the signal on the date.
+SPIN_OFFS = {"HINDUNILVR": "2025-12-05"}  # Kwality Wall's (India)
+TICK_CHANGE = pd.Timestamp("2024-06-10")  # NSE moved cheaper stocks to a Rs 0.01 tick
+HISTORY_GRID_MIN = 0.97
 
 
 def fetch_snapshot(root: Path, symbols=WATCHLIST, years: int = 8, end: pd.Timestamp | None = None,
-                   progress=lambda *_: None) -> Path:
+                   progress=lambda *_: None, prefix: str = "yahoo") -> Path:
     """Download once into a new immutable folder. Failures are logged and never filled."""
     import yfinance as yf
 
@@ -51,7 +67,7 @@ def fetch_snapshot(root: Path, symbols=WATCHLIST, years: int = 8, end: pd.Timest
     if not frames:
         raise RuntimeError(f"No data downloaded. Failures: {failures}")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out = root / "raw" / f"yahoo_{end:%Y%m%d}_{stamp}"
+    out = root / "raw" / f"{prefix}_{end:%Y%m%d}_{stamp}"
     out.mkdir(parents=True)
     pd.concat(frames, ignore_index=True).to_parquet(out / "provider_rows.parquet")
     (out / "manifest.json").write_text(json.dumps({
@@ -63,8 +79,8 @@ def fetch_snapshot(root: Path, symbols=WATCHLIST, years: int = 8, end: pd.Timest
     return out
 
 
-def latest_snapshot(root: Path) -> Path | None:
-    snaps = sorted((root / "raw").glob("yahoo_*")) if (root / "raw").exists() else []
+def latest_snapshot(root: Path, prefix: str = "yahoo") -> Path | None:
+    snaps = sorted((root / "raw").glob(f"{prefix}_*")) if (root / "raw").exists() else []
     return snaps[-1] if snaps else None
 
 
@@ -81,7 +97,13 @@ def load_snapshot(folder: Path) -> MarketData:
         px = px.dropna(subset=["close"])
         sp = g["Stock Splits"].fillna(0)
         sp = sp[sp > 0].map(lambda r: _clean_ratio(float(r)))
+        sp = pd.Series({e: COMBINED_RATIOS.get((sid, str(e.date())), r) for e, r in sp.items()}, dtype=float)
         raw, ev, ok = reconstruct_raw_units(px.astype(float), sp)
+        old = raw.close[(raw.index < TICK_CHANGE) & (raw.volume > 0)]
+        if len(old) and tick_match(old.to_numpy()) < HISTORY_GRID_MIN:
+            ok = False  # typically history rewritten for a spin-off or rights issue that is not listed as an action
+            ev.append({"ex_date": "whole history", "tick_grid_match": round(tick_match(old.to_numpy()), 4),
+                       "conclusion": "AMBIGUOUS adjustment; traded prices cannot be rebuilt; security quarantined"})
         dv = g["Dividends"].fillna(0)
         dv = dv[dv > 0]
         adj = (g["Adj Close"] / g["Close"]).dropna()
@@ -103,6 +125,9 @@ def load_snapshot(folder: Path) -> MarketData:
         actions += [(sid, "split", e, pd.NaT, r, np.nan, e) for e, r in sp.items()]
         actions += [(sid, "dividend", e, pd.NaT, np.nan, round(float(a) * raw.unit_factor.get(e, 1.0), 4), e)
                     for e, a in dv.items()]
+        if sid in SPIN_OFFS:
+            e = pd.Timestamp(SPIN_OFFS[sid])
+            actions.append((sid, "spin_off", e, pd.NaT, np.nan, np.nan, e))
     if not prices:
         raise ValueError("Every downloaded security was quarantined")
     act = pd.DataFrame(actions, columns=["security_id", "action_type", "ex_date", "pay_date", "ratio", "amount", "known_at"])
