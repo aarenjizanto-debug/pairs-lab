@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data_cache/
+research_log/
+.env
+*.key
+.DS_Store
+.claude/

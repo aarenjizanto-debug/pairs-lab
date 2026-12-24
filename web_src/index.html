@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pairs Lab: free pairs trading backtester for Indian stocks</title>
+<meta name="description" content="Test a pairs trading idea on dates it never trained on, after every cost. Free, open source, and runs in your browser. Includes 1,518 published tests on NSE stocks.">
+<link rel="canonical" href="__SITE_URL__">
+<meta property="og:type" content="website">
+<meta property="og:title" content="1,518 tests of real stock pairs. None passed.">
+<meta property="og:description" content="A free, open-source pairs trading backtester for Indian stocks. Runs in your browser.">
+<meta property="og:url" content="__SITE_URL__">
+<meta property="og:image" content="__SITE_URL__share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#221c72">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-__LD_HASH__'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'self' https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">__LD_JSON__</script>
+</head>
+<body>
+<a class="skip" href="#backtest">Skip to the backtester</a>
+<header class="top">
+  <a class="brand" href="#top"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 20C9 6 13 25 19 13S27 9 29 11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M3 25C9 13 14 21 19 19S26 16 29 18" fill="none" stroke="#f7a600" stroke-width="2.6" stroke-linecap="round"/></svg><span>Pairs Lab <small>by QuantLab India</small></span></a>
+  <nav aria-label="Main"><a href="#backtest">Backtest</a><a href="#pairs">Pair lookup</a><a href="#trade">One trade</a><a href="#costs">Costs</a><a href="#learn">Learn</a><a href="__REPO_URL__">Source code</a></nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <canvas id="city" role="img" aria-label="Three-dimensional skyline of 1,518 pair tests. Every tower stops below the plane that marks a pass. The pair lookup below gives the same data as text."></canvas>
+  <p id="plane-label" class="plane-label" hidden>The height one pair needs to pass</p>
+  <div class="hero-text">
+    <h1>1,518 tests of real stock pairs. None passed.</h1>
+    <p>Each tower is one test of two NSE stocks. Taller means stronger evidence that they move together. Pairs Lab gives your own idea the same test, free, in your browser.</p>
+    <div class="actions"><a class="btn sun" href="#backtest">Run a backtest</a><a class="btn line" href="#pairs">Look up a pair</a></div>
+  </div>
+  <div class="readout" id="city-readout"><p><strong id="ro-pair">Point at a tower</strong></p><p id="ro-text">Drag to turn the skyline. White towers belong to the final test, on dates kept out of the design.</p></div>
+</section>
+
+<section id="backtest" class="wrap">
+  <h2>Run a backtest</h2>
+  <p class="lead">The calculation runs on your own device. Files you choose are not uploaded, and there is no account.</p>
+  <div class="bench">
+    <form id="run-form" novalidate>
+      <fieldset><legend>Prices</legend>
+        <label class="radio"><input type="radio" name="src" value="demo" checked> A fictional market</label>
+        <label class="radio"><input type="radio" name="src" value="files"> My own CSV files</label>
+        <div id="f-demo"><label for="seed">Market number</label><input id="seed" type="number" min="0" max="9999" step="1" value="7"><p class="hint">Each number makes a different fictional market, always the same one.</p></div>
+        <div id="f-files" hidden><label for="files">prices.csv, and actions.csv if you have splits or dividends</label><input id="files" type="file" accept=".csv" multiple><p class="hint">Needs at least 567 trading days, or 1,008 for the full test. Try it with <a href="sample/prices.csv" download>sample prices.csv</a> and <a href="sample/actions.csv" download>actions.csv</a>, which are fictional.</p></div>
+      </fieldset>
+      <fieldset class="two"><legend>Rules</legend>
+        <div><label for="capital">Starting capital, ₹</label><input id="capital" type="number" min="10000" step="10000" value="1000000"></div>
+        <div><label for="entry_z">Enter when the gap reaches</label><input id="entry_z" type="number" min="1" max="3.4" step="0.1" value="2"></div>
+        <div><label for="exit_z">Exit when it falls to</label><input id="exit_z" type="number" min="0" max="1.5" step="0.1" value="0.5"></div>
+        <div><label for="borrow_rate">Borrowing, % a year</label><input id="borrow_rate" type="number" min="0" max="100" step="0.5" value="8"></div>
+        <div><label for="fee_bps">Fees per fill, bp</label><input id="fee_bps" type="number" min="0" max="200" step="1" value="15"></div>
+        <div><label for="slippage_bps">Slippage per fill, bp</label><input id="slippage_bps" type="number" min="0" max="200" step="1" value="3"></div>
+      </fieldset>
+      <p class="hint">Gaps are in standard deviations. 1 bp is 0.01%. A further 2 bp of bid-ask spread is always charged.</p>
+      <button class="btn ink" id="run" type="submit">Run backtest</button>
+      <p class="hint" id="first-note">The first run downloads the Python engine, about __ENGINE_MB__ MB. Later runs reuse it.</p>
+      <p class="error" id="run-error" role="alert"></p>
+    </form>
+    <div class="result" id="result">
+      <div id="run-progress" hidden><p id="run-step">Starting</p><progress id="run-bar" max="1" value="0"></progress><button type="button" class="btn quiet" id="cancel">Stop</button></div>
+      <p id="run-status" class="sr" aria-live="polite" aria-atomic="true"></p>
+      <div id="result-body"></div>
+    </div>
+  </div>
+</section>
+
+<section id="pairs" class="wrap">
+  <h2>Look up a pair</h2>
+  <p class="lead">Twelve large NSE stocks, tested against each other at 23 dates from February 2021 to September 2026. Each test used only the 504 sessions up to its date.</p>
+  <div class="pick"><label for="pa">First stock</label><select id="pa"></select><label for="pb">Second stock</label><select id="pb"></select></div>
+  <div id="pair-view" aria-live="polite"></div>
+  <h3>All 66 pairs</h3>
+  <div class="filter"><label for="q">Find a stock</label><input id="q" type="search" placeholder="Infosys" autocomplete="off"></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="All 66 pairs"><table id="pair-table"><thead></thead><tbody></tbody></table></div>
+  <p class="note">Latest figures use the 504 sessions to 23 December 2026. Statistics only: this is not a price feed or a trading signal.</p>
+</section>
+
+<section id="trade" class="band">
+  <div class="wrap">
+    <h2>Walk through one trade</h2>
+    <p class="lead">The white line is what one fictional stock did. The yellow line is what its partner implied. The surface between them is the gap being traded.</p>
+  </div>
+  <div class="stage"><canvas id="ribbon" role="img" aria-label="Three-dimensional ribbon showing the gap between two linked stocks widening, then closing"></canvas></div>
+  <div class="wrap steps"><div class="step-buttons" id="step-buttons" role="group" aria-label="Trade steps"></div><div id="step-text" aria-live="polite" aria-atomic="true"></div></div>
+</section>
+
+<section id="costs" class="wrap">
+  <h2>See what costs take</h2>
+  <p class="lead">One pair trade means four fills: buy and short to open, then sell and buy back to close. Every fill is charged.</p>
+  <div class="cost">
+    <form id="cost-form" class="sliders"></form>
+    <div class="cost-out"><p class="big" id="cost-total"></p><p id="cost-need"></p><div id="cost-bar" role="img"></div><dl id="cost-parts"></dl></div>
+  </div>
+</section>
+
+<section id="learn" class="wrap">
+  <h2>How the test works</h2>
+  <ol class="method">
+    <li><h3>Hide the last 252 sessions</h3><p>About a year of prices is locked away before anything is designed. The final answer comes only from there.</p></li>
+    <li><h3>Look for pairs that move together</h3><p>Every pair gets an Engle–Granger cointegration test on 504 sessions. Similar daily moves are not enough.</p></li>
+    <li><h3>Correct for luck</h3><p>Test 66 pairs and a few will look good by chance. A Benjamini–Yekutieli correction raises the bar to match.</p></li>
+    <li><h3>Decide at the close, trade at the next open</h3><p>Orders never see tomorrow’s price. Stops can be jumped by an overnight gap, and the loss is kept.</p></li>
+    <li><h3>Charge everything</h3><p>Spread, slippage, fees, borrowing and dividends owed all come out. The whole test is then repeated with doubled costs.</p></li>
+  </ol>
+  <h2>Words you will meet</h2>
+  <dl class="words" id="words"></dl>
+</section>
+
+<section id="limits" class="wrap limits">
+  <div><h2>What this cannot tell you</h2><ul id="limitations"></ul></div>
+  <div><h2>Check it yourself</h2>
+    <ul>
+      <li>All the code is <a href="__REPO_URL__">public</a> under the AGPL-3.0 licence.</li>
+      <li>__TESTS__ automated tests cover the accounting, the statistics and hidden use of future data.</li>
+      <li>Each day’s profit must match its trades and costs to within half a paisa, or the run stops.</li>
+      <li>The skyline comes from run <code id="run-id"></code>, the first use of its final-test dates in our log.</li>
+      <li>The website does not track repeat use of the same dates. The version you install does.</li>
+    </ul></div>
+</section>
+</main>
+<footer><div class="wrap"><p>For study only. This is not investment advice or a recommendation to buy or sell. QuantLab India is not affiliated with NSE or any company named here.</p><p>No cookies, no analytics, no account. Python packages load from jsDelivr, which sees your IP address when you run a backtest.</p><p><a href="#backtest">Backtest</a>, <a href="#pairs">pair lookup</a>, <a href="#trade">one trade</a>, <a href="#costs">costs</a>, <a href="#learn">how it works</a>, <a href="__REPO_URL__">source code and licence</a></p></div></footer>
+<script type="module" src="app.js"></script>
+<noscript><p class="wrap">This page needs JavaScript to run backtests. The research and code are in the <a href="__REPO_URL__">source repository</a>.</p></noscript>
+</body>
+</html>

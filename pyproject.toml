@@ -1,0 +1,15 @@
+[project]
+name = "quantlab-pairs-trading"
+version = "1.0.0"
+description = "QuantLab India - Pairs Trading research module (historical simulation only)"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas", "scipy", "statsmodels", "pyarrow", "streamlit", "plotly", "yfinance", "exchange_calendars"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning"]
