@@ -85,9 +85,9 @@ def pages() -> None:
     tests = sum(len(re.findall(r"^def test_", f.read_text(), re.M)) for f in (ROOT / "tests").glob("test_*.py"))
     ld = json.dumps({"@context": "https://schema.org", "@type": "WebApplication", "name": "Pairs Lab", "url": site,
                      "applicationCategory": "FinanceApplication", "operatingSystem": "Any", "isAccessibleForFree": True,
-                     "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+                     "copyrightHolder": {"@type": "Person", "name": "Aaren Jizanto"}, "copyrightYear": 2026,
                      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"},
-                     "description": "Free, open-source pairs trading backtester for Indian stocks."}, separators=(",", ":"))
+                     "description": "Free pairs trading backtester for Indian stocks."}, separators=(",", ":"))
     out = (ROOT / "web_src" / "index.html").read_text()
     for k, v in {"SITE_URL": site, "REPO_URL": repo, "TESTS": f"{tests}", "ENGINE_MB": str(c.get("engine_mb", "")), "LD_JSON": ld,
                  "LD_HASH": base64.b64encode(hashlib.sha256(ld.encode()).digest()).decode()}.items():

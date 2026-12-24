@@ -91,13 +91,13 @@ def check_uploads(files) -> None:
     if len(names) != len(set(names)) or "prices.csv" not in names:
         raise PublicLimit("Upload exactly one prices.csv, and each other file once.")
     if sum(f.size for f in files) > MAX_UPLOAD_BYTES:
-        raise PublicLimit("The files are larger than 20 MB in total. Run the free code on your own computer for larger data.")
+        raise PublicLimit("The files are larger than 20 MB in total. Try fewer stocks or a shorter history.")
 
 
 def check_loaded(data) -> None:
     if len(data.securities) > MAX_SECURITIES or len(data.sessions) > MAX_SESSIONS:
-        raise PublicLimit(f"The website handles up to {MAX_SECURITIES} stocks and {MAX_SESSIONS:,} sessions. Run the free code on "
-                          "your own computer for more.")
+        raise PublicLimit(f"The website handles up to {MAX_SECURITIES} stocks and {MAX_SESSIONS:,} sessions. "
+                          "Try fewer stocks or a shorter history.")
 
 
 def clean_error(e: Exception) -> str:

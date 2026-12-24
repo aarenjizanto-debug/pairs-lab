@@ -2,7 +2,9 @@
 name = "quantlab-pairs-trading"
 version = "1.0.0"
 description = "QuantLab India - Pairs Trading research module (historical simulation only)"
-license = "AGPL-3.0-or-later"
+license = { file = "LICENSE" }
+authors = [{ name = "Aaren Jizanto (QuantLab India)" }]
+classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.12"
 dependencies = ["numpy", "pandas", "scipy", "statsmodels", "pyarrow", "streamlit", "plotly", "yfinance", "exchange_calendars"]
 

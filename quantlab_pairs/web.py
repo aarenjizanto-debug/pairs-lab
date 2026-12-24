@@ -136,5 +136,5 @@ def run_files(files_json: str, settings_json: str = "{}", progress=lambda *_: No
         tables[name[:-4]] = t
     data = build_market_data(pd.read_csv(io.StringIO(files["prices.csv"])), tables, {"synthetic": False, "provider": "visitor files"})
     if len(data.securities) > MAX_SECURITIES or len(data.sessions) > MAX_SESSIONS:
-        raise ValueError(f"The website handles up to {MAX_SECURITIES} stocks and {MAX_SESSIONS:,} sessions. Install the free code for more.")
+        raise ValueError(f"The website handles up to {MAX_SECURITIES} stocks and {MAX_SESSIONS:,} sessions. Try fewer stocks or a shorter history.")
     return json.dumps({"mode": "Your files, with assumptions", **evaluate(data, _config(settings, MODE_ASSUMPTIONS), progress)})

@@ -373,7 +373,7 @@ def exports(v) -> None:
 sidebar()
 if public.ENABLED:
     with st.sidebar:
-        st.caption("Free and open source, for study only. Not investment advice, and not a recommendation to buy or sell. "
+        st.caption("Free to use, for study only. © 2026 Aaren Jizanto (QuantLab India). Not investment advice, and not a recommendation to buy or sell. "
                    "Do not upload confidential data." + (f" [Source code]({public.SOURCE_URL})" if public.SOURCE_URL else ""))
 if not st.session_state.get("run_id"):
     st.header("No backtest has been run yet")

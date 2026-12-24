@@ -1,4 +1,4 @@
-// Runs the same Python engine as the installed version, on the visitor's device.
+// Runs the same Python engine as the full version, on the visitor's device.
 const BASE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 let ready;
 const say = (p, m) => postMessage({ type: 'progress', p, m });

@@ -8,7 +8,7 @@ A research tool that asks one question: **did the portfolio make money after eve
 
 It is a historical simulation. It has no broker connection, no order routing and no login (`LIVE_TRADING_DISABLED = True`).
 
-## Install it on your Mac
+## Running it on the owner's Mac
 
 You need Python 3.12 or newer (`python3 --version`). Tested on macOS with Python 3.13. Open Terminal in this folder, then run:
 
@@ -61,9 +61,11 @@ Data and results stay on this computer and are excluded from version control.
 
 `site/` is a static site, so it can be hosted free anywhere. After changing the engine or a page, run `.venv/bin/python build_site.py`. It needs your own historical run in `research_log`. Use `build_site.py --pages` to rebuild only the pages, for example after changing the address in `site_config.json`. `streamlit_app.py` starts a restricted version of the dashboard for a server, if you ever need one.
 
-## Licence
+## Copyright
 
-Free software under the [GNU AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a changed version as a public service, you must offer its source code to your users. Third-party notices are in [NOTICE.md](NOTICE.md).
+Copyright © 2026 Aaren Jizanto (QuantLab India). All rights reserved.
+
+The [website](https://aarenjizanto-debug.github.io/pairs-lab/) is free to use. The code is here to read, but you may not copy, change, host or share it without written permission. See [LICENSE](LICENSE). Third-party parts keep their own licences, listed in [NOTICE.md](NOTICE.md).
 
 This is a study tool, not investment advice. It is not affiliated with NSE, Zerodha, Yahoo or any company named in the data.
 

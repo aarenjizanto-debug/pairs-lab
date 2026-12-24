@@ -80,3 +80,11 @@ def test_sample_files_run_and_bad_files_are_explained():
     for s in ({"entry_z": 5}, {"seed": -1}, {"capital": 0}, {"fee_bps": -1}):
         with pytest.raises(ValueError):
             web.run_demo(json.dumps(s))
+
+
+def test_ownership_is_stated_consistently():
+    owner = "2026 Aaren Jizanto (QuantLab India). All rights reserved."
+    page = (SITE / "index.html").read_text()
+    for text in (page, *((ROOT / f).read_text() for f in ("LICENSE", "README.md", "NOTICE.md"))):
+        assert owner in text and not re.search(r"open[- ]source", text, re.I)
+    assert "AGPL" not in page + (ROOT / "README.md").read_text()

@@ -127,7 +127,7 @@ $('run-form').addEventListener('submit', async e => {
   if (e.target.src.value === 'files') {
     const fs = [...$('files').files];
     if (!fs.some(f => f.name === 'prices.csv')) { err.textContent = 'Choose a file named prices.csv.'; $('files').focus(); return; }
-    if (fs.reduce((a, f) => a + f.size, 0) > 20 * 1048576) { err.textContent = 'These files are over 20 MB. The installed version handles larger data.'; return; }
+    if (fs.reduce((a, f) => a + f.size, 0) > 20 * 1048576) { err.textContent = 'These files are over 20 MB. Try fewer stocks or a shorter history.'; return; }
     msg.files = Object.fromEntries(await Promise.all(fs.map(async f => [f.name, await f.text()])));
   } else settings.seed = v('seed');
   $('run-bar').value = 0; $('run-step').textContent = 'Starting'; setBusy(true); $('run-status').textContent = 'Running';
