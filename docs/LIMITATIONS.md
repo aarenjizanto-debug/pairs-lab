@@ -23,4 +23,4 @@
 - The local log shows what this copy evaluated. It cannot show what anyone saw elsewhere.
 
 **Not tested here**
-- Real bhavcopy files (only constructed samples), Windows, Linux, Python 3.12, and universes near 100 names with all pairs, which would be slow.
+- Real bhavcopy files (only constructed samples), Windows, Python 3.12, and universes near 100 names with all pairs, which would be slow.
