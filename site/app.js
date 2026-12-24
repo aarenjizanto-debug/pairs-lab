@@ -296,6 +296,9 @@ const FAQ = [
   ['Where are the company accounts and valuation ratios?', 'Not here. This site studies how prices move together. Look up accounts on the exchange or company website.'],
 ];
 
+// The page is short until its tables are drawn, so the browser cannot reach a #section on its own.
+function goToHash() { const t = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant' }); return scrollY; }
+
 async function main() {
   $('words').append(...WORDS.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
   $('faq').append(...FAQ.map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a))));
@@ -307,6 +310,7 @@ async function main() {
   $('limitations').append(...ev.limitations.map(t => h('li', {}, t)));
   render(demo, 'This is a stored example, made with the settings shown. Run it yourself to check it.');
   stocks(ev, prof); const start = pairs(ev, det, cityRef); sectors(ev);
+  const landed = goToHash();
   try {
     const [{ city }, { ribbon }] = await Promise.all([import('./city.js'), import('./ribbon.js')]);
     Object.assign(cityRef, skyline(ev, det, city, start));
@@ -316,5 +320,6 @@ async function main() {
     $('ro-pair').textContent = '3D is not available in this browser'; $('ro-text').textContent = 'The pair lookup below has the same results.';
   }
   steps(demo, rib);
+  if (location.hash && Math.abs(scrollY - landed) < 4) goToHash(); // unless the visitor has already moved
 }
 main().catch(e => { console.error(e); $('result-body').replaceChildren(h('p', { class: 'error' }, 'Part of the page did not load. Refresh to try again.')); });

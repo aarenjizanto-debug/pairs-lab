@@ -122,3 +122,12 @@ def test_ownership_is_stated_consistently():
     for text in (page, *((ROOT / f).read_text() for f in ("LICENSE", "README.md", "NOTICE.md"))):
         assert owner in text and not re.search(r"open[- ]source", text, re.I)
     assert "AGPL" not in page + (ROOT / "README.md").read_text()
+
+
+def test_links_to_sections_point_at_real_sections():
+    page, app = (SITE / "index.html").read_text(), (SITE / "app.js").read_text()
+    ids = set(re.findall(r'id="([^"]+)"', page))
+    for f in (SITE / "index.html", *(SITE / "stocks").glob("*.html")):
+        used = set(re.findall(r'href="(?:\.\./)?#([^"]+)"', f.read_text()))
+        assert used and used <= ids, (f.name, used - ids)
+    assert app.count("goToHash()") == 3  # defined, used once the tables exist, and again when everything is drawn
